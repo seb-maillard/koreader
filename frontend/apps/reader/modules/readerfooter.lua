@@ -264,7 +264,7 @@ footerTextGeneratorMap = {
             end
         else
             if page_label then
-                return ("%d / %d"):format(page_label, footer.ui.pagemap:getLastPageLabel(true))
+                return ("%s / %s"):format(page_label, footer.ui.pagemap:getLastPageLabel(true))
             end
             return ("%d / %d"):format(footer.pageno, footer.pages)
         end
@@ -420,8 +420,13 @@ footerTextGeneratorMap = {
     custom_text = function(footer)
         -- if custom_text contains only spaces, request to merge it with the text before and after,
         -- in other words, don't add a separator then.
-        local merge = footer.custom_text:gsub(" ", "") == ""
-        return footer.ui.bookinfo:expandString(footer.custom_text):rep(footer.custom_text_repetitions), merge
+        if footer.custom_text:gsub(" ", "") == "" then
+            return footer.custom_text:rep(footer.custom_text_repetitions), true
+        end
+        local text = footer.ui.bookinfo:expandString(footer.custom_text)
+        if text and text:gsub(" ", "") ~= "" then -- display non-blank string only
+            return text:rep(footer.custom_text_repetitions)
+        end
     end,
     dynamic_filler = function(footer)
         local filler_enabled = footer.settings.disable_progress_bar or footer.settings.progress_bar_position ~= "alongside"
@@ -472,7 +477,6 @@ local ReaderFooter = WidgetContainer:extend{
 ReaderFooter.default_settings = {
     disable_progress_bar = false, -- enable progress bar by default
     chapter_progress_bar = false, -- the whole book
-    disabled = false,
     all_at_once = false,
     reclaim_height = false,
     toc_markers = true,
@@ -558,11 +562,6 @@ function ReaderFooter:init()
     self.mode_list = {}
     for i = 0, #self.mode_index do
         self.mode_list[self.mode_index[i]] = i
-    end
-    if self.settings.disabled then
-        -- footer feature is completely disabled, stop initialization now
-        self:disableFooter()
-        return
     end
     self:set_has_no_mode()
     self.reclaim_height = self.settings.reclaim_height
@@ -981,15 +980,6 @@ function ReaderFooter:getHeight()
     else
         return 0
     end
-end
-
-function ReaderFooter:disableFooter()
-    self.onReaderReady = function() end
-    self.resetLayout = function() end
-    self.updateFooter = function() end
-    self.onUpdateFooter = function() end
-    self.mode = self.mode_list.off
-    self.view.footer_visible = false
 end
 
 function ReaderFooter:updateFooterTextGenerator()
